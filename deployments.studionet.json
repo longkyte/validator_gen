@@ -1,0 +1,12 @@
+{
+  "network": "studionet",
+  "chainId": "61999",
+  "rpc": "https://studio.genlayer.com/api",
+  "contractName": "ConsensusWatchRegistry",
+  "contractAddress": "0xdC079d09AF5083186c026056AFD920DFF2Ac3883",
+  "transactionHash": "0x4108a523b54c63f5cb7e352152bc45d485ee402738b49e3ff1181a8cc1ee58e1",
+  "deployer": "0xD12e272d9b464B5287c50307321c1bB1f6092517",
+  "dashboardUrl": "https://validatorgen.vercel.app",
+  "dashboardUrlUpdateTxHash": "0x943e280ac9905bdc18a021b2b34a7095943f69d0ae3d8241c474998fa455a245",
+  "deployedAt": "2026-05-12T15:02:28.636405Z"
+}

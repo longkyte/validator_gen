@@ -1,0 +1,56 @@
+{
+  "name": "genlayer-consensus-watch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:web\" \"npm run dev:indexer\"",
+    "dev:web": "next dev",
+    "dev:indexer": "tsx watch services/indexer/src/main.ts",
+    "build": "next build && tsc -p tsconfig.base.json --noEmit",
+    "start": "next start",
+    "indexer": "tsx services/indexer/src/main.ts",
+    "seed:studionet-demo": "tsx -r tsconfig-paths/register scripts/seed-studionet-demo.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "verify": "npm test && npm run test:e2e && npm run build",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "latest",
+    "better-sqlite3": "latest",
+    "clsx": "latest",
+    "concurrently": "latest",
+    "genlayer-js": "^1.1.8",
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "tsx": "latest",
+    "viem": "latest",
+    "wagmi": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "@tailwindcss/postcss": "^4.3.0",
+    "@testing-library/jest-dom": "latest",
+    "@testing-library/react": "latest",
+    "@types/better-sqlite3": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "autoprefixer": "latest",
+    "eslint": "latest",
+    "eslint-config-next": "latest",
+    "jsdom": "latest",
+    "postcss": "latest",
+    "tailwindcss": "latest",
+    "typescript": "latest",
+    "vitest": "latest"
+  }
+}
