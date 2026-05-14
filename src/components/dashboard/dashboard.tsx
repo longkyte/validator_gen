@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ContractConflictScore, DashboardOverview, Execution } from '@core/types';
 import { fetchExecutionDetail, fetchExecutions, fetchOverview, type ExecutionDetailResponse } from '@/lib/api-client';
 import { formatPercent, formatTime } from '@/lib/format';
@@ -18,22 +18,45 @@ export function Dashboard() {
   const [executions, setExecutions] = useState<Execution[]>([]);
   const [hotContracts, setHotContracts] = useState<ContractConflictScore[]>([]);
   const [detail, setDetail] = useState<ExecutionDetailResponse | null>(null);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const dashboardLoadingRef = useRef(false);
+  const detailRequestIdRef = useRef(0);
 
   const refreshDashboard = useCallback(async () => {
-    const [overviewData, executionData] = await Promise.all([fetchOverview(), fetchExecutions()]);
-    setOverview(overviewData);
-    setExecutions(executionData.executions);
-    setHotContracts(executionData.hotContracts);
+    if (dashboardLoadingRef.current) return;
+    dashboardLoadingRef.current = true;
+    setDashboardError(null);
+    try {
+      const [overviewData, executionData] = await Promise.all([fetchOverview(), fetchExecutions()]);
+      setOverview(overviewData);
+      setExecutions(executionData.executions);
+      setHotContracts(executionData.hotContracts);
+    } catch (error) {
+      setDashboardError(error instanceof Error ? error.message : 'Failed to load dashboard data.');
+    } finally {
+      dashboardLoadingRef.current = false;
+    }
   }, []);
 
   useEffect(() => {
     let active = true;
     async function load() {
-      const [overviewData, executionData] = await Promise.all([fetchOverview(), fetchExecutions()]);
-      if (!active) return;
-      setOverview(overviewData);
-      setExecutions(executionData.executions);
-      setHotContracts(executionData.hotContracts);
+      if (dashboardLoadingRef.current) return;
+      dashboardLoadingRef.current = true;
+      setDashboardError(null);
+      try {
+        const [overviewData, executionData] = await Promise.all([fetchOverview(), fetchExecutions()]);
+        if (!active) return;
+        setOverview(overviewData);
+        setExecutions(executionData.executions);
+        setHotContracts(executionData.hotContracts);
+      } catch (error) {
+        if (!active) return;
+        setDashboardError(error instanceof Error ? error.message : 'Failed to load dashboard data.');
+      } finally {
+        dashboardLoadingRef.current = false;
+      }
     }
     void load();
     const interval = setInterval(load, 5_000);
@@ -44,7 +67,17 @@ export function Dashboard() {
   }, []);
 
   async function openDetail(id: string) {
-    setDetail(await fetchExecutionDetail(id));
+    const requestId = detailRequestIdRef.current + 1;
+    detailRequestIdRef.current = requestId;
+    setDetailError(null);
+    try {
+      const detailResponse = await fetchExecutionDetail(id);
+      if (detailRequestIdRef.current !== requestId || detailResponse.execution.id !== id) return;
+      setDetail(detailResponse);
+    } catch (error) {
+      if (detailRequestIdRef.current !== requestId) return;
+      setDetailError(error instanceof Error ? error.message : 'Failed to load execution detail.');
+    }
   }
 
   const mapExecution = detail?.execution ?? executions[0] ?? null;
@@ -72,6 +105,12 @@ export function Dashboard() {
             </div>
           </div>
         </header>
+
+        {(dashboardError || detailError) && (
+          <div className="mb-5 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-100" role="alert" aria-live="polite">
+            {dashboardError ?? detailError}
+          </div>
+        )}
 
         <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
           <ConsensusMap execution={mapExecution} votes={mapVotes} />

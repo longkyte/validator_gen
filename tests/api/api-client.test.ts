@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { deployRegistryFromServer, fetchRegistry, trackExecutionTxHash } from '@/lib/api-client';
+import { fetchRegistry, trackExecutionTxHash } from '@/lib/api-client';
 
 describe('dashboard api client', () => {
   afterEach(() => {
@@ -25,19 +25,11 @@ describe('dashboard api client', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/registry');
   });
 
-  it('sends the deploy secret in the required header', async () => {
-    const deploymentResponse = {
-      status: 'deployed',
-      deployment: { address: '0x4444444444444444444444444444444444444444', stdout: 'deployed', stderr: '' },
-    };
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(deploymentResponse), { status: 200 }));
+  it('reports non-json registry errors with the response status and body', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('upstream unavailable', { status: 503, statusText: 'Service Unavailable' }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(deployRegistryFromServer('server-secret')).resolves.toEqual(deploymentResponse);
-    expect(fetchMock).toHaveBeenCalledWith('/api/registry/deploy', {
-      method: 'POST',
-      headers: { 'x-genlayer-deploy-secret': 'server-secret' },
-    });
+    await expect(fetchRegistry()).rejects.toThrow('Failed to load registry (503 Service Unavailable): upstream unavailable');
   });
 
   it('posts a transaction hash to the watch target tracking endpoint', async () => {
@@ -51,5 +43,12 @@ describe('dashboard api client', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ txHash: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }),
     });
+  });
+
+  it('reports non-json tracking errors with the response status and body', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('invalid tx hash', { status: 400, statusText: 'Bad Request' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(trackExecutionTxHash('not-a-hash')).rejects.toThrow('Failed to track execution (400 Bad Request): invalid tx hash');
   });
 });
