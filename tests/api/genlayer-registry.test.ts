@@ -42,18 +42,18 @@ describe('genlayer registry module boundaries', () => {
 describe('readRegistryState', () => {
   it('rejects invalid registry addresses before making RPC requests', async () => {
     const { readRegistryState } = await import('@/lib/genlayer-registry');
-    const client = { request: vi.fn() };
+    const client = { readContract: vi.fn() };
 
     await expect(readRegistryState('https://rpc.example', 'not-an-address', client)).rejects.toThrow('valid 0x-prefixed 20-byte hex address');
-    expect(client.request).not.toHaveBeenCalled();
+    expect(client.readContract).not.toHaveBeenCalled();
   });
 
-  it('reads all registry fields with gen_call requests', async () => {
+  it('reads all registry fields with SDK readContract requests', async () => {
     const { readRegistryState } = await import('@/lib/genlayer-registry');
     const registryAddress = '0x1111111111111111111111111111111111111111';
-    const responses = ['0x2222222222222222222222222222222222222222', 'Validator Gen', 'https://dashboard.example', ['0x3333333333333333333333333333333333333333']];
+    const responses = ['0x2222222222222222222222222222222222222222', 'Validator Gen', 'https://dashboard.example', '0x3333333333333333333333333333333333333333'];
     const client = {
-      request: vi.fn().mockImplementation(() => Promise.resolve(responses.shift())),
+      readContract: vi.fn().mockImplementation(() => Promise.resolve(responses.shift())),
     };
 
     await expect(readRegistryState('https://rpc.example', registryAddress, client)).resolves.toEqual({
@@ -64,11 +64,11 @@ describe('readRegistryState', () => {
       watchedContracts: ['0x3333333333333333333333333333333333333333'],
     });
 
-    expect(client.request).toHaveBeenCalledTimes(4);
-    expect(client.request).toHaveBeenNthCalledWith(1, { method: 'gen_call', params: [{ to: registryAddress, method: 'get_owner', args: [] }] });
-    expect(client.request).toHaveBeenNthCalledWith(2, { method: 'gen_call', params: [{ to: registryAddress, method: 'get_project_name', args: [] }] });
-    expect(client.request).toHaveBeenNthCalledWith(3, { method: 'gen_call', params: [{ to: registryAddress, method: 'get_dashboard_url', args: [] }] });
-    expect(client.request).toHaveBeenNthCalledWith(4, { method: 'gen_call', params: [{ to: registryAddress, method: 'get_watched_contracts', args: [] }] });
+    expect(client.readContract).toHaveBeenCalledTimes(4);
+    expect(client.readContract).toHaveBeenNthCalledWith(1, { address: registryAddress, functionName: 'get_owner', args: [] });
+    expect(client.readContract).toHaveBeenNthCalledWith(2, { address: registryAddress, functionName: 'get_project_name', args: [] });
+    expect(client.readContract).toHaveBeenNthCalledWith(3, { address: registryAddress, functionName: 'get_dashboard_url', args: [] });
+    expect(client.readContract).toHaveBeenNthCalledWith(4, { address: registryAddress, functionName: 'get_watched_contracts', args: [] });
   });
 });
 

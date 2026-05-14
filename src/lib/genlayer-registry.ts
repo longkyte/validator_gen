@@ -14,7 +14,7 @@ export interface RegistryState {
 }
 
 export interface RegistryClient {
-  request(args: unknown): Promise<unknown>;
+  readContract(args: unknown): Promise<unknown>;
 }
 
 function createRegistryClient(rpcUrl: string): RegistryClient {
@@ -22,7 +22,7 @@ function createRegistryClient(rpcUrl: string): RegistryClient {
 }
 
 async function callRegistryMethod(client: RegistryClient, registryAddress: string, method: (typeof registryReadMethods)[number]): Promise<unknown> {
-  return client.request({ method: 'gen_call', params: [{ to: registryAddress, method, args: [] }] });
+  return client.readContract({ address: registryAddress, functionName: method, args: [] });
 }
 
 function readString(value: unknown, fieldName: string): string {
@@ -33,8 +33,11 @@ function readString(value: unknown, fieldName: string): string {
 }
 
 function readWatchedContracts(value: unknown): string[] {
+  if (typeof value === 'string') {
+    return value === '' ? [] : value.split(',');
+  }
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
-    throw new Error('Registry watched contracts response must be an array of strings.');
+    throw new Error('Registry watched contracts response must be a string or an array of strings.');
   }
   return value;
 }
