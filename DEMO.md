@@ -1,4 +1,4 @@
-﻿# GenLayer Consensus Watch Demo Checklist
+# GenLayer Consensus Watch Demo Checklist
 
 ## Public demo
 
@@ -49,7 +49,9 @@ npm run verify
 
 This runs unit/API/indexer tests, Playwright E2E tests, and the production build.
 
-## Local demo data
+## Local demo data (historical/local only)
+
+This section is retained for reproducing the original demo recording locally. Do not enable demo or mock data for the public Contract interaction MVP; public use should rely on the real registry contract, configured RPC, and real transaction hashes.
 
 Seed the same Studionet deployment receipt into local SQLite:
 

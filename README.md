@@ -1,4 +1,4 @@
-﻿# GenLayer Consensus Watch
+# GenLayer Consensus Watch
 
 Public MVP dashboard for observing GenLayer validator consensus behavior. It indexes recent GenLayer executions, stores a rolling 24h SQLite history, and renders an AI Consensus Map with agreement, dissent, hot contracts, network health, and wallet connection.
 
@@ -70,6 +70,37 @@ Open the dashboard at `http://127.0.0.1:3000` or `http://localhost:3000`.
 
 If no GenLayer executions have been indexed yet, the UI intentionally shows the empty AI Consensus Map state instead of fabricated validators.
 
+## Contract interaction MVP
+
+The Contract Control Center operates against a real GenLayer registry contract. It reads registry metadata with GenLayer RPC calls and tracks real execution transaction hashes through the UI and `/api/watch-targets/executions` API. It must not fabricate registry state, execution receipts, validator votes, or transaction results. When setup is incomplete, the dashboard and API return setup/error states instead of mock data.
+
+Configure Studionet RPC access before using contract controls:
+
+```env
+GENLAYER_STUDIONET_RPC_URL=https://studio.genlayer.com/api
+GENLAYER_RPC_URL=https://studio.genlayer.com/api
+```
+
+`GENLAYER_STUDIONET_RPC_URL` is preferred for registry reads and deployment. `GENLAYER_RPC_URL` remains supported for existing indexer and transaction-tracking flows.
+
+Deploy `contracts/consensus_watch_registry.py` through the GenLayer CLI:
+
+```powershell
+$env:GENLAYER_STUDIONET_RPC_URL="https://studio.genlayer.com/api"
+$env:NEXT_PUBLIC_DASHBOARD_URL="https://your-dashboard-url"
+.\scripts\deploy-studionet.ps1
+```
+
+The active GenLayer CLI account must be configured, unlocked if required, and funded on Studionet. Alternatively, a guarded server route can run the same deployment path from the server: `POST /api/registry/deploy` requires `GENLAYER_DEPLOY_SECRET` on the server and the matching `x-genlayer-deploy-secret` request header. This route is intentionally not exposed through the browser UI.
+
+After deployment, set both server and browser-visible registry address variables:
+
+```env
+GENLAYER_REGISTRY_CONTRACT_ADDRESS=0x...
+NEXT_PUBLIC_GENLAYER_REGISTRY_CONTRACT_ADDRESS=0x...
+```
+
+Use the Contract Control Center to paste a real 32-byte GenLayer execution transaction hash. The UI posts the hash to the API, the API fetches the transaction from the configured RPC endpoint, and the dashboard refreshes only after a real indexed response. Missing GenLayer CLI support, RPC URL, registry address, or wallet support is shown as setup-needed/error UI and API responses rather than fabricated registry data or fake transaction success.
 ## Wallet connection
 
 The dashboard remains public and does not require login. The Connect wallet button uses the injected EVM wallet connector exposed by browser wallets.
