@@ -1,14 +1,15 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { useAccount } from 'wagmi';
+import { useAccount, useWalletClient } from 'wagmi';
 import {
   fetchRegistry,
   trackExecutionTxHash,
   type RegistryResponse,
 } from '@/lib/api-client';
 import { shortAddress } from '@/lib/format';
-import { isTxHash } from '@/lib/validation';
+import { addWatchedContractWithWallet } from '@/lib/genlayer-browser-write';
+import { isHexAddress, isTxHash } from '@/lib/validation';
 
 interface ContractControlCenterProps {
   onIndexedExecution: () => void;
@@ -27,12 +28,15 @@ function statusMessage(response: RegistryResponse | null): string {
 
 export function ContractControlCenter({ onIndexedExecution }: ContractControlCenterProps) {
   const { address, isConnected } = useAccount();
+  const { data: walletClient } = useWalletClient();
   const [registryResponse, setRegistryResponse] = useState<RegistryResponse | null>(null);
   const [registryLoading, setRegistryLoading] = useState(true);
   const [registryError, setRegistryError] = useState<string | null>(null);
   const registryRequestIdRef = useRef(0);
   const [watchedAddress, setWatchedAddress] = useState('');
   const [watchedAddressError, setWatchedAddressError] = useState<string | null>(null);
+  const [watchedAddressMessage, setWatchedAddressMessage] = useState<string | null>(null);
+  const [watchedAddressLoading, setWatchedAddressLoading] = useState(false);
   const [txHash, setTxHash] = useState('');
   const [operatorSecret, setOperatorSecret] = useState('');
   const [txLoading, setTxLoading] = useState(false);
@@ -62,6 +66,49 @@ export function ContractControlCenter({ onIndexedExecution }: ContractControlCen
       registryRequestIdRef.current += 1;
     };
   }, [loadRegistry]);
+
+  async function handleAddWatchedContract(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setWatchedAddressError(null);
+    setWatchedAddressMessage(null);
+
+    const trimmedWatchedAddress = watchedAddress.trim();
+    if (!isHexAddress(trimmedWatchedAddress)) {
+      setWatchedAddressError('Enter a valid 0x-prefixed 20-byte contract address.');
+      return;
+    }
+
+    if (registryResponse?.status !== 'ready') {
+      setWatchedAddressError('Registry must be ready before adding a watched contract.');
+      return;
+    }
+
+    if (!isConnected || !address || !walletClient) {
+      setWatchedAddressError('Connect the owner wallet before adding a watched contract.');
+      return;
+    }
+
+    if (address.toLowerCase() !== registryResponse.registry.owner.toLowerCase()) {
+      setWatchedAddressError('Connect the owner wallet before adding a watched contract.');
+      return;
+    }
+
+    setWatchedAddressLoading(true);
+    try {
+      const result = await addWatchedContractWithWallet({
+        registryAddress: registryResponse.registry.address,
+        contractAddress: trimmedWatchedAddress,
+        walletClient,
+      });
+      setWatchedAddress('');
+      setWatchedAddressMessage(result.txHash ? `Watched contract submitted in transaction ${result.txHash}.` : 'Watched contract submitted.');
+      await loadRegistry();
+    } catch (error) {
+      setWatchedAddressError(error instanceof Error ? error.message : 'Failed to add watched contract.');
+    } finally {
+      setWatchedAddressLoading(false);
+    }
+  }
 
   async function handleTrackTxHash(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,13 +193,13 @@ export function ContractControlCenter({ onIndexedExecution }: ContractControlCen
           <p className="mt-3 text-sm text-slate-400">Run the deployment server-side or from the CLI with <code className="rounded bg-slate-950 px-1.5 py-0.5 font-mono text-xs text-cyan-100">GENLAYER_DEPLOY_SECRET</code> configured, then refresh the registry status here.</p>
         </div>
 
-        <form className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" onSubmit={(event) => event.preventDefault()}>
+        <form className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" onSubmit={(event) => void handleAddWatchedContract(event)}>
           <h3 className="text-sm font-bold text-white">Watched contract</h3>
           <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500" htmlFor="watched-address">Contract address</label>
-          <input id="watched-address" className={inputClassName} value={watchedAddress} onChange={(event) => setWatchedAddress(event.target.value)} placeholder="0x…" disabled />
-          <button className={`${buttonClassName} mt-3 w-full`} type="submit" disabled>Unavailable in browser</button>
-          <p className="mt-3 text-sm text-amber-200" aria-live="polite">Watched contract updates are disabled until real GenLayer browser write support exists.</p>
-          {watchedAddressError && <p className="mt-3 text-sm text-rose-300" role="alert">{watchedAddressError}</p>}
+          <input id="watched-address" className={inputClassName} value={watchedAddress} onChange={(event) => setWatchedAddress(event.target.value)} placeholder="0x…" disabled={watchedAddressLoading} />
+          <button className={`${buttonClassName} mt-3 w-full`} type="submit" disabled={watchedAddressLoading || registryResponse?.status !== 'ready'}>{watchedAddressLoading ? 'Submitting…' : 'Add watched contract'}</button>
+          {watchedAddressError && <p className="mt-3 text-sm text-rose-300" role="alert" aria-live="assertive">{watchedAddressError}</p>}
+          {watchedAddressMessage && <p className="mt-3 text-sm text-emerald-300" role="status" aria-live="polite">{watchedAddressMessage}</p>}
         </form>
 
         <form className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" onSubmit={(event) => void handleTrackTxHash(event)}>
