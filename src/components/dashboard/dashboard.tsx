@@ -66,6 +66,12 @@ export function Dashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      detailRequestIdRef.current += 1;
+    };
+  }, []);
+
   async function openDetail(id: string) {
     const requestId = detailRequestIdRef.current + 1;
     detailRequestIdRef.current = requestId;

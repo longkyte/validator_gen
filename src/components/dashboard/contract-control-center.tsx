@@ -153,8 +153,8 @@ export function ContractControlCenter({ onIndexedExecution }: ContractControlCen
           <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500" htmlFor="tx-hash">Transaction hash</label>
           <input id="tx-hash" className={inputClassName} value={txHash} onChange={(event) => setTxHash(event.target.value)} placeholder="0x…" />
           <button className={`${buttonClassName} mt-3 w-full`} disabled={txLoading} type="submit">{txLoading ? 'Indexing…' : 'Track transaction'}</button>
-          {txError && <p className="mt-3 text-sm text-rose-300">{txError}</p>}
-          {txMessage && <p className="mt-3 text-sm text-emerald-300">{txMessage}</p>}
+          {txError && <p className="mt-3 text-sm text-rose-300" role="alert" aria-live="assertive">{txError}</p>}
+          {txMessage && <p className="mt-3 text-sm text-emerald-300" role="status" aria-live="polite">{txMessage}</p>}
         </form>
       </div>
 
