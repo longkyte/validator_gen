@@ -37,10 +37,13 @@ describe('dashboard api client', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(trackingResponse), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(trackExecutionTxHash('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).resolves.toEqual(trackingResponse);
+    await expect(trackExecutionTxHash('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'operator-secret')).resolves.toEqual(trackingResponse);
     expect(fetchMock).toHaveBeenCalledWith('/api/watch-targets/executions', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        'x-genlayer-index-secret': 'operator-secret',
+      },
       body: JSON.stringify({ txHash: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }),
     });
   });
@@ -49,6 +52,6 @@ describe('dashboard api client', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('invalid tx hash', { status: 400, statusText: 'Bad Request' }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(trackExecutionTxHash('not-a-hash')).rejects.toThrow('Failed to track execution (400 Bad Request): invalid tx hash');
+    await expect(trackExecutionTxHash('not-a-hash', 'operator-secret')).rejects.toThrow('Failed to track execution (400 Bad Request): invalid tx hash');
   });
 });

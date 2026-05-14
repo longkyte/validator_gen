@@ -37,6 +37,7 @@ class ConsensusWatchRegistry(gl.contract.Contract):
     @gl.public.view
     def is_watched_contract(self, contract_address: str) -> bool:
         normalized = self._canonicalize_address(contract_address)
+        self._validate_contract_address(normalized)
         for watched_address in self.watched_contracts:
             if watched_address == normalized:
                 return True
@@ -51,6 +52,7 @@ class ConsensusWatchRegistry(gl.contract.Contract):
     def add_watched_contract(self, contract_address: str) -> None:
         self._require_owner()
         normalized = self._canonicalize_address(contract_address)
+        self._validate_contract_address(normalized)
         if self.is_watched_contract(normalized):
             gl.vm.UserError.immediate("Contract is already watched")
         self.watched_contracts.append(normalized)
@@ -59,6 +61,7 @@ class ConsensusWatchRegistry(gl.contract.Contract):
     def remove_watched_contract(self, contract_address: str) -> None:
         self._require_owner()
         normalized = self._canonicalize_address(contract_address)
+        self._validate_contract_address(normalized)
         for index in range(len(self.watched_contracts)):
             if self.watched_contracts[index] == normalized:
                 del self.watched_contracts[index]
@@ -67,6 +70,16 @@ class ConsensusWatchRegistry(gl.contract.Contract):
 
     def _canonicalize_address(self, contract_address: str) -> str:
         return contract_address.strip().lower()
+
+    def _validate_contract_address(self, contract_address: str) -> None:
+        is_valid = contract_address.startswith("0x") and len(contract_address) == 42
+        if is_valid:
+            for char in contract_address[2:]:
+                if char not in "0123456789abcdefABCDEF":
+                    is_valid = False
+                    break
+        if not is_valid:
+            gl.vm.UserError.immediate("Invalid contract address")
 
     def _require_owner(self) -> None:
         if gl.message.sender_address != self.owner:

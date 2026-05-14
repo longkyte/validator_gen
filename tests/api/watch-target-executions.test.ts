@@ -21,9 +21,15 @@ async function importRoute() {
   return import(routePath) as Promise<typeof import('../../src/app/api/watch-targets/executions/route')>;
 }
 
-function request(body: unknown): Request {
+function request(body: unknown, secret?: string): Request {
+  const headers = new Headers();
+  if (secret !== undefined) {
+    headers.set('x-genlayer-index-secret', secret);
+  }
+
   return new Request('http://localhost/api/watch-targets/executions', {
     method: 'POST',
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -33,6 +39,7 @@ describe('watch target executions api', () => {
     vi.clearAllMocks();
     delete process.env.GENLAYER_RPC_URL;
     delete process.env.GENLAYER_STUDIONET_RPC_URL;
+    delete process.env.GENLAYER_INDEX_SECRET;
     delete process.env.SQLITE_PATH;
     fetchRecentExecutions.mockResolvedValue([]);
     close.mockReturnValue(undefined);
@@ -41,13 +48,62 @@ describe('watch target executions api', () => {
   afterEach(() => {
     delete process.env.GENLAYER_RPC_URL;
     delete process.env.GENLAYER_STUDIONET_RPC_URL;
+    delete process.env.GENLAYER_INDEX_SECRET;
     delete process.env.SQLITE_PATH;
   });
 
-  it('rejects missing and invalid transaction hashes', async () => {
+  it('requires the index secret to be configured before validating the transaction hash', async () => {
+    process.env.GENLAYER_RPC_URL = 'https://rpc.example';
     const { POST } = await importRoute();
 
-    const response = await POST(request({ txHash: 'not-a-hash' }));
+    const response = await POST(request({ txHash: validHash }, 'operator-secret'));
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      status: 'setup_needed',
+      message: 'GENLAYER_INDEX_SECRET is required.',
+    });
+    expect(createGenLayerRpcClient).not.toHaveBeenCalled();
+    expect(createDatabase).not.toHaveBeenCalled();
+  });
+
+  it('rejects missing index secret headers before performing RPC or database writes', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
+    process.env.GENLAYER_RPC_URL = 'https://rpc.example';
+    const { POST } = await importRoute();
+
+    const response = await POST(request({ txHash: validHash }));
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      status: 'error',
+      message: 'A valid x-genlayer-index-secret header is required.',
+    });
+    expect(createGenLayerRpcClient).not.toHaveBeenCalled();
+    expect(createDatabase).not.toHaveBeenCalled();
+  });
+
+  it('rejects wrong index secret headers before performing RPC or database writes', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
+    process.env.GENLAYER_RPC_URL = 'https://rpc.example';
+    const { POST } = await importRoute();
+
+    const response = await POST(request({ txHash: validHash }, 'wrong-secret'));
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({
+      status: 'error',
+      message: 'A valid x-genlayer-index-secret header is required.',
+    });
+    expect(createGenLayerRpcClient).not.toHaveBeenCalled();
+    expect(createDatabase).not.toHaveBeenCalled();
+  });
+
+  it('rejects missing and invalid transaction hashes', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
+    const { POST } = await importRoute();
+
+    const response = await POST(request({ txHash: 'not-a-hash' }, 'operator-secret'));
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
@@ -58,9 +114,11 @@ describe('watch target executions api', () => {
   });
 
   it('treats invalid JSON as a missing transaction hash', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
     const { POST } = await importRoute();
     const badRequest = new Request('http://localhost/api/watch-targets/executions', {
       method: 'POST',
+      headers: { 'x-genlayer-index-secret': 'operator-secret' },
       body: '{',
     });
 
@@ -74,11 +132,12 @@ describe('watch target executions api', () => {
   });
 
   it('requires a non-blank GenLayer RPC URL', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
     process.env.GENLAYER_RPC_URL = '   ';
     process.env.GENLAYER_STUDIONET_RPC_URL = '';
     const { POST } = await importRoute();
 
-    const response = await POST(request({ txHash: validHash }));
+    const response = await POST(request({ txHash: validHash }, 'operator-secret'));
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
@@ -88,11 +147,12 @@ describe('watch target executions api', () => {
   });
 
   it('returns not found when the RPC client returns no execution', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
     process.env.GENLAYER_STUDIONET_RPC_URL = 'https://rpc.example';
     fetchRecentExecutions.mockResolvedValue([]);
     const { POST } = await importRoute();
 
-    const response = await POST(request({ txHash: `  ${validHash}  ` }));
+    const response = await POST(request({ txHash: `  ${validHash}  ` }, 'operator-secret'));
 
     expect(response.status).toBe(404);
     expect(createGenLayerRpcClient).toHaveBeenCalledWith({
@@ -105,7 +165,8 @@ describe('watch target executions api', () => {
     });
   });
 
-  it('normalizes, stores, and returns the fetched execution', async () => {
+  it('normalizes, stores, and returns the fetched execution with a valid index secret', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
     process.env.GENLAYER_RPC_URL = ' https://rpc.primary ';
     process.env.SQLITE_PATH = ':memory:';
     const rawExecution = { hash: validHash, status: 'accepted' };
@@ -135,7 +196,7 @@ describe('watch target executions api', () => {
     normalizeExecution.mockReturnValue({ execution, votes });
     const { POST } = await importRoute();
 
-    const response = await POST(request({ txHash: validHash }));
+    const response = await POST(request({ txHash: validHash }, 'operator-secret'));
 
     expect(response.status).toBe(200);
     expect(createGenLayerRpcClient).toHaveBeenCalledWith({
@@ -150,11 +211,12 @@ describe('watch target executions api', () => {
   });
 
   it('returns operational errors as bad gateway responses', async () => {
+    process.env.GENLAYER_INDEX_SECRET = 'operator-secret';
     process.env.GENLAYER_RPC_URL = 'https://rpc.example';
     fetchRecentExecutions.mockRejectedValue(new Error('RPC unavailable'));
     const { POST } = await importRoute();
 
-    const response = await POST(request({ txHash: validHash }));
+    const response = await POST(request({ txHash: validHash }, 'operator-secret'));
 
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toEqual({

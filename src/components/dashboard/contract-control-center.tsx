@@ -34,6 +34,7 @@ export function ContractControlCenter({ onIndexedExecution }: ContractControlCen
   const [watchedAddress, setWatchedAddress] = useState('');
   const [watchedAddressError, setWatchedAddressError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState('');
+  const [operatorSecret, setOperatorSecret] = useState('');
   const [txLoading, setTxLoading] = useState(false);
   const [txMessage, setTxMessage] = useState<string | null>(null);
   const [txError, setTxError] = useState<string | null>(null);
@@ -68,6 +69,12 @@ export function ContractControlCenter({ onIndexedExecution }: ContractControlCen
     setTxError(null);
 
     const trimmedTxHash = txHash.trim();
+    const trimmedOperatorSecret = operatorSecret.trim();
+    if (!trimmedOperatorSecret) {
+      setTxError('Enter the operator secret configured as GENLAYER_INDEX_SECRET.');
+      return;
+    }
+
     if (!isTxHash(trimmedTxHash)) {
       setTxError('Enter a valid 0x-prefixed 32-byte transaction hash.');
       return;
@@ -75,7 +82,7 @@ export function ContractControlCenter({ onIndexedExecution }: ContractControlCen
 
     setTxLoading(true);
     try {
-      const response = await trackExecutionTxHash(trimmedTxHash);
+      const response = await trackExecutionTxHash(trimmedTxHash, trimmedOperatorSecret);
       if (response.status === 'indexed') {
         setTxMessage('Transaction indexed and dashboard refresh requested.');
         onIndexedExecution();
@@ -150,6 +157,9 @@ export function ContractControlCenter({ onIndexedExecution }: ContractControlCen
 
         <form className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4" onSubmit={(event) => void handleTrackTxHash(event)}>
           <h3 className="text-sm font-bold text-white">Index execution</h3>
+          <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500" htmlFor="operator-secret">Operator secret</label>
+          <input id="operator-secret" className={inputClassName} value={operatorSecret} onChange={(event) => setOperatorSecret(event.target.value)} placeholder="GENLAYER_INDEX_SECRET" type="password" autoComplete="off" />
+          <p className="mt-2 text-xs text-slate-500">Required to send the protected <code className="rounded bg-slate-950 px-1 py-0.5 font-mono text-cyan-100">x-genlayer-index-secret</code> header.</p>
           <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500" htmlFor="tx-hash">Transaction hash</label>
           <input id="tx-hash" className={inputClassName} value={txHash} onChange={(event) => setTxHash(event.target.value)} placeholder="0x…" />
           <button className={`${buttonClassName} mt-3 w-full`} disabled={txLoading} type="submit">{txLoading ? 'Indexing…' : 'Track transaction'}</button>

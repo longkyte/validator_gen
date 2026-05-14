@@ -1,8 +1,14 @@
-﻿import path from 'node:path';
+﻿import { readFileSync } from 'node:fs';
+import path, { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const execFileMock = vi.fn();
+
+vi.mock('@/lib/genlayer-deploy', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/genlayer-deploy')>('@/lib/genlayer-deploy');
+  return actual;
+});
 
 vi.mock('node:child_process', () => ({
   execFile: execFileMock,
@@ -14,6 +20,23 @@ vi.mock('node:util', async (importOriginal) => {
     ...actual,
     promisify: () => execFileMock,
   };
+});
+
+describe('genlayer registry module boundaries', () => {
+  it('keeps deploy-only Node helpers out of the registry read helper', async () => {
+    const source = readFileSync(join(process.cwd(), 'src', 'lib', 'genlayer-registry.ts'), 'utf8');
+
+    expect(source).not.toContain('node:child_process');
+    expect(source).not.toContain('node:path');
+    expect(source).not.toContain('process.cwd()');
+    expect(source).not.toContain('deployRegistry');
+  });
+
+  it('imports deployRegistry only from the deploy helper in the deploy route', async () => {
+    const routeSource = readFileSync(join(process.cwd(), 'src', 'app', 'api', 'registry', 'deploy', 'route.ts'), 'utf8');
+
+    expect(routeSource).toContain("import { deployRegistry } from '@/lib/genlayer-deploy';");
+  });
 });
 
 describe('readRegistryState', () => {
@@ -55,20 +78,20 @@ describe('deployRegistry', () => {
   });
 
   it('rejects invalid RPC URLs before running the CLI', async () => {
-    const { deployRegistry } = await import('@/lib/genlayer-registry');
+    const { deployRegistry } = await import('@/lib/genlayer-deploy');
 
     await expect(deployRegistry({
       rpcUrl: 'file:///tmp/socket',
       dashboardUrl: 'https://dashboard.example',
       projectName: 'Validator Gen',
-      contractPath: path.resolve(process.cwd(), 'contracts/consensus_watch_registry.py'),
+      contractPath: 'consensus_watch_registry.py',
     })).rejects.toThrow('Registry deploy RPC URL must use http: or https:.');
 
     expect(execFileMock).not.toHaveBeenCalled();
   });
 
   it('rejects contract paths outside the contracts directory before running the CLI', async () => {
-    const { deployRegistry } = await import('@/lib/genlayer-registry');
+    const { deployRegistry } = await import('@/lib/genlayer-deploy');
 
     await expect(deployRegistry({
       rpcUrl: 'https://rpc.example',
@@ -82,13 +105,13 @@ describe('deployRegistry', () => {
 
   it('runs the GenLayer CLI deploy command and extracts the deployed address', async () => {
     execFileMock.mockResolvedValue({ stdout: 'deployed at 0x4444444444444444444444444444444444444444', stderr: 'warning' });
-    const { deployRegistry } = await import('@/lib/genlayer-registry');
+    const { deployRegistry } = await import('@/lib/genlayer-deploy');
 
     await expect(deployRegistry({
       rpcUrl: 'https://rpc.example',
       dashboardUrl: 'https://dashboard.example',
       projectName: 'Validator Gen',
-      contractPath: path.resolve(process.cwd(), 'contracts/consensus_watch_registry.py'),
+      contractPath: 'consensus_watch_registry.py',
     })).resolves.toEqual({
       address: '0x4444444444444444444444444444444444444444',
       stdout: 'deployed at 0x4444444444444444444444444444444444444444',
@@ -98,7 +121,7 @@ describe('deployRegistry', () => {
     expect(execFileMock).toHaveBeenCalledWith('genlayer', [
       'deploy',
       '--contract',
-      path.resolve(process.cwd(), 'contracts/consensus_watch_registry.py'),
+      path.join(process.cwd(), 'contracts', 'consensus_watch_registry.py'),
       '--rpc',
       'https://rpc.example/',
       '--args',

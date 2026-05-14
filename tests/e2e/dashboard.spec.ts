@@ -61,6 +61,7 @@ test('announces transaction tracking validation errors to assistive tech', async
   });
 
   await page.goto('/');
+  await page.getByLabel('Operator secret').fill('operator-secret');
   await page.getByRole('button', { name: 'Track transaction' }).click();
 
   const alert = page.getByText('Enter a valid 0x-prefixed 32-byte transaction hash.');
@@ -86,6 +87,7 @@ test('announces successful transaction tracking to assistive tech', async ({ pag
     });
   });
   await page.route('/api/watch-targets/executions', async (route) => {
+    expect(route.request().headers()['x-genlayer-index-secret']).toBe('operator-secret');
     await route.fulfill({
       contentType: 'application/json',
       json: { status: 'indexed', execution: {}, votes: [] },
@@ -93,6 +95,7 @@ test('announces successful transaction tracking to assistive tech', async ({ pag
   });
 
   await page.goto('/');
+  await page.getByLabel('Operator secret').fill('operator-secret');
   await page.getByLabel('Transaction hash').fill(`0x${'1'.repeat(64)}`);
   await page.getByRole('button', { name: 'Track transaction' }).click();
 

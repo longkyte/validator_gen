@@ -34,6 +34,7 @@ Then set:
 GENLAYER_RPC_URL=https://studio.genlayer.com/api
 GENLAYER_WS_URL=
 GENLAYER_STUDIONET_RPC_URL=https://studio.genlayer.com/api
+GENLAYER_INDEX_SECRET=replace-with-a-private-operator-secret
 GENLAYER_TRACKED_TX_HASHES=0x4108a523b54c63f5cb7e352152bc45d485ee402738b49e3ff1181a8cc1ee58e1,0x943e280ac9905bdc18a021b2b34a7095943f69d0ae3d8241c474998fa455a245
 SQLITE_PATH=./data/consensus-watch.sqlite
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=
@@ -41,7 +42,7 @@ NEXT_PUBLIC_DASHBOARD_URL=http://localhost:3000
 NEXT_PUBLIC_DEMO_MODE=
 ```
 
-`GENLAYER_RPC_URL` is required by the indexer. `GENLAYER_TRACKED_TX_HASHES` enables real Studionet receipt ingestion through `eth_getTransactionByHash` for known transaction hashes. `GENLAYER_WS_URL` is reserved for future WebSocket support. `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is optional because the MVP uses the injected browser wallet connector.
+`GENLAYER_RPC_URL` is required by the indexer. `GENLAYER_INDEX_SECRET` protects manual transaction indexing through `POST /api/watch-targets/executions`; operators paste the same value into the UI Operator secret field when tracking a transaction. `GENLAYER_TRACKED_TX_HASHES` enables real Studionet receipt ingestion through `eth_getTransactionByHash` for known transaction hashes. `GENLAYER_WS_URL` is reserved for future WebSocket support. `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is optional because the MVP uses the injected browser wallet connector.
 
 Do not commit `.env.local` or any private endpoint credentials.
 
@@ -81,7 +82,7 @@ GENLAYER_STUDIONET_RPC_URL=https://studio.genlayer.com/api
 GENLAYER_RPC_URL=https://studio.genlayer.com/api
 ```
 
-`GENLAYER_STUDIONET_RPC_URL` is preferred for registry reads and deployment. `GENLAYER_RPC_URL` remains supported for existing indexer and transaction-tracking flows.
+`GENLAYER_STUDIONET_RPC_URL` is preferred for registry reads and deployment. `GENLAYER_RPC_URL` remains supported for existing indexer and transaction-tracking flows. `GENLAYER_INDEX_SECRET` must be configured before manual transaction tracking is allowed; the browser never receives a hardcoded value, so an operator must enter the matching secret in the Index execution form.
 
 Deploy `contracts/consensus_watch_registry.py` through the GenLayer CLI:
 
@@ -100,7 +101,7 @@ GENLAYER_REGISTRY_CONTRACT_ADDRESS=0x...
 NEXT_PUBLIC_GENLAYER_REGISTRY_CONTRACT_ADDRESS=0x...
 ```
 
-Use the Contract Control Center to paste a real 32-byte GenLayer execution transaction hash. The UI posts the hash to the API, the API fetches the transaction from the configured RPC endpoint, and the dashboard refreshes only after a real indexed response. Missing GenLayer CLI support, RPC URL, registry address, or wallet support is shown as setup-needed/error UI and API responses rather than fabricated registry data or fake transaction success.
+Use the Contract Control Center to paste the operator secret and a real 32-byte GenLayer execution transaction hash. The UI posts the hash with the `x-genlayer-index-secret` header to the API, the API fetches the transaction from the configured RPC endpoint, and the dashboard refreshes only after a real indexed response. Missing GenLayer CLI support, RPC URL, index secret, registry address, or wallet support is shown as setup-needed/error UI and API responses rather than fabricated registry data or fake transaction success.
 ## Wallet connection
 
 The dashboard remains public and does not require login. The Connect wallet button uses the injected EVM wallet connector exposed by browser wallets.
@@ -177,6 +178,7 @@ For a Vercel deployment:
    ```text
    GENLAYER_RPC_URL
    GENLAYER_WS_URL
+   GENLAYER_INDEX_SECRET
    SQLITE_PATH
    NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
    ```

@@ -80,10 +80,13 @@ export async function fetchRegistry(): Promise<RegistryResponse> {
   return parseJsonResponse<RegistryResponse>(response, 'Failed to load registry');
 }
 
-export async function trackExecutionTxHash(txHash: string): Promise<TrackExecutionResponse> {
+export async function trackExecutionTxHash(txHash: string, operatorSecret: string): Promise<TrackExecutionResponse> {
   const response = await fetch('/api/watch-targets/executions', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      'x-genlayer-index-secret': operatorSecret,
+    },
     body: JSON.stringify({ txHash }),
   });
   return parseJsonResponse<TrackExecutionResponse>(response, 'Failed to track execution');

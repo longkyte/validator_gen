@@ -1,6 +1,6 @@
 ﻿import { NextResponse } from 'next/server';
 
-import { deployRegistry } from '@/lib/genlayer-registry';
+import { deployRegistry } from '@/lib/genlayer-deploy';
 import { loadRegistryConfig } from '@/lib/registry-config';
 
 function errorMessage(error: unknown): string {

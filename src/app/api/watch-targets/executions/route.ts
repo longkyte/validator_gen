@@ -15,7 +15,26 @@ const missingRpcUrlResponse = {
   message: 'GENLAYER_RPC_URL or GENLAYER_STUDIONET_RPC_URL is required.',
 } as const;
 
+const missingIndexSecretResponse = {
+  status: 'setup_needed',
+  message: 'GENLAYER_INDEX_SECRET is required.',
+} as const;
+
+const invalidIndexSecretResponse = {
+  status: 'error',
+  message: 'A valid x-genlayer-index-secret header is required.',
+} as const;
+
 export async function POST(request: Request) {
+  const indexSecret = process.env.GENLAYER_INDEX_SECRET?.trim();
+  if (!indexSecret) {
+    return NextResponse.json(missingIndexSecretResponse, { status: 403 });
+  }
+
+  if (request.headers.get('x-genlayer-index-secret') !== indexSecret) {
+    return NextResponse.json(invalidIndexSecretResponse, { status: 401 });
+  }
+
   const body = await parseJsonBody(request);
   const txHashInput = typeof body?.txHash === 'string' ? body.txHash : '';
   const txHash = normalizeHexInput(txHashInput);
