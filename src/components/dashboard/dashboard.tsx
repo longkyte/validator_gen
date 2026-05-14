@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ContractConflictScore, DashboardOverview, Execution } from '@core/types';
 import { fetchExecutionDetail, fetchExecutions, fetchOverview, type ExecutionDetailResponse } from '@/lib/api-client';
 import { formatPercent, formatTime } from '@/lib/format';
 import { ConsensusMap } from './consensus-map';
+import { ContractControlCenter } from './contract-control-center';
 import { ExecutionDetailDrawer } from './execution-detail-drawer';
 import { ExecutionList } from './execution-list';
 import { HealthBadge } from './health-badge';
@@ -17,6 +18,13 @@ export function Dashboard() {
   const [executions, setExecutions] = useState<Execution[]>([]);
   const [hotContracts, setHotContracts] = useState<ContractConflictScore[]>([]);
   const [detail, setDetail] = useState<ExecutionDetailResponse | null>(null);
+
+  const refreshDashboard = useCallback(async () => {
+    const [overviewData, executionData] = await Promise.all([fetchOverview(), fetchExecutions()]);
+    setOverview(overviewData);
+    setExecutions(executionData.executions);
+    setHotContracts(executionData.hotContracts);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +84,8 @@ export function Dashboard() {
             <MetricCard label="Hot contracts" value={overview?.hotContracts ?? '—'} detail="Conflict score above threshold" accent="amber" />
           </section>
         </div>
+
+        <ContractControlCenter onIndexedExecution={() => void refreshDashboard()} />
 
         <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_0.85fr]">
           <ExecutionList executions={executions} onSelect={(id) => void openDetail(id)} />
