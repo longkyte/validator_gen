@@ -1,18 +1,18 @@
 import genlayer as gl
-from genlayer.types import Address
+from genlayer.types import Address, DynArray
 
 
 class ConsensusWatchRegistry(gl.contract.Contract):
     owner: Address
     project_name: str
     dashboard_url: str
-    watched_contracts: list[str]
+    watched_contracts: DynArray[str]
 
     def __init__(self, project_name: str = "GenLayer Consensus Watch", dashboard_url: str = "local"):
         self.owner = gl.message.sender_address
         self.project_name = project_name
         self.dashboard_url = dashboard_url
-        self.watched_contracts = []
+        self.watched_contracts = DynArray[str]()
 
     @gl.public.view
     def get_info(self) -> str:
@@ -31,12 +31,16 @@ class ConsensusWatchRegistry(gl.contract.Contract):
         return self.dashboard_url
 
     @gl.public.view
-    def get_watched_contracts(self) -> list[str]:
+    def get_watched_contracts(self) -> DynArray[str]:
         return self.watched_contracts
 
     @gl.public.view
     def is_watched_contract(self, contract_address: str) -> bool:
-        return contract_address.lower() in [address.lower() for address in self.watched_contracts]
+        normalized = self._canonicalize_address(contract_address)
+        for watched_address in self.watched_contracts:
+            if watched_address == normalized:
+                return True
+        return False
 
     @gl.public.write
     def set_dashboard_url(self, dashboard_url: str) -> None:
@@ -46,18 +50,23 @@ class ConsensusWatchRegistry(gl.contract.Contract):
     @gl.public.write
     def add_watched_contract(self, contract_address: str) -> None:
         self._require_owner()
-        if self.is_watched_contract(contract_address):
+        normalized = self._canonicalize_address(contract_address)
+        if self.is_watched_contract(normalized):
             gl.vm.UserError.immediate("Contract is already watched")
-        self.watched_contracts.append(contract_address)
+        self.watched_contracts.append(normalized)
 
     @gl.public.write
     def remove_watched_contract(self, contract_address: str) -> None:
         self._require_owner()
-        normalized = contract_address.lower()
-        next_contracts = [address for address in self.watched_contracts if address.lower() != normalized]
-        if len(next_contracts) == len(self.watched_contracts):
-            gl.vm.UserError.immediate("Contract is not watched")
-        self.watched_contracts = next_contracts
+        normalized = self._canonicalize_address(contract_address)
+        for index in range(len(self.watched_contracts)):
+            if self.watched_contracts[index] == normalized:
+                del self.watched_contracts[index]
+                return
+        gl.vm.UserError.immediate("Contract is not watched")
+
+    def _canonicalize_address(self, contract_address: str) -> str:
+        return contract_address.strip().lower()
 
     def _require_owner(self) -> None:
         if gl.message.sender_address != self.owner:
