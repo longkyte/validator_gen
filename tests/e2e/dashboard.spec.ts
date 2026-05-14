@@ -104,3 +104,53 @@ test('announces successful transaction tracking to assistive tech', async ({ pag
   await expect(status).toHaveAttribute('role', 'status');
   await expect(status).toHaveAttribute('aria-live', 'polite');
 });
+
+test('announces watched contract validation errors to assistive tech', async ({ page }) => {
+  await page.route('/api/registry', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      json: {
+        status: 'ready',
+        registry: {
+          address: '0x1111111111111111111111111111111111111111',
+          owner: '0x2222222222222222222222222222222222222222',
+          projectName: 'Test registry',
+          dashboardUrl: 'https://example.test',
+          watchedContracts: [],
+        },
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add watched contract' }).click();
+
+  const alert = page.getByText('Enter a valid 0x-prefixed 20-byte contract address.');
+  await expect(alert).toBeVisible();
+  await expect(alert).toHaveAttribute('role', 'alert');
+  await expect(alert).toHaveAttribute('aria-live', 'assertive');
+});
+
+test('requires connecting the owner wallet before adding a watched contract', async ({ page }) => {
+  await page.route('/api/registry', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      json: {
+        status: 'ready',
+        registry: {
+          address: '0x1111111111111111111111111111111111111111',
+          owner: '0x2222222222222222222222222222222222222222',
+          projectName: 'Test registry',
+          dashboardUrl: 'https://example.test',
+          watchedContracts: [],
+        },
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByLabel('Contract address').fill('0x3333333333333333333333333333333333333333');
+  await page.getByRole('button', { name: 'Add watched contract' }).click();
+
+  await expect(page.getByText('Connect the owner wallet before adding a watched contract.')).toBeVisible();
+});
